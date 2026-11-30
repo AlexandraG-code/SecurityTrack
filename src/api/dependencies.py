@@ -1,0 +1,41 @@
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from src.core.database import get_session_factory
+from src.core.security import decode_access_token
+from src.models import User
+from src.services.user_service import UserService
+from src.utils.unit_of_work import UnitOfWork
+
+bearer = HTTPBearer(auto_error=False)
+
+
+def get_uow() -> UnitOfWork:
+    return UnitOfWork(get_session_factory())
+
+
+def get_user_service(uow: Annotated[UnitOfWork, Depends(get_uow)]) -> UserService:
+    return UserService(uow)
+
+
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+
+
+async def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    users: UserServiceDep,
+) -> User:
+    user_id = decode_access_token(credentials.credentials) if credentials else None
+    user = await users.get(user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            detail="Требуется действительный токен",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
