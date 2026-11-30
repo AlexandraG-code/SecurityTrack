@@ -1,0 +1,7 @@
+# В образ попадает только то, что нужно приложению
+*
+!requirements.txt
+!alembic.ini
+!alembic
+!src
+**/__pycache__
