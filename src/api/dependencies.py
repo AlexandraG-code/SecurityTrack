@@ -5,7 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.core.database import get_session_factory
 from src.core.security import decode_access_token
-from src.models import User
+from src.models import Role, User
 from src.services.task_service import TaskService
 from src.services.user_service import UserService
 from src.utils.unit_of_work import UnitOfWork
@@ -47,3 +47,9 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def require_admin(user: CurrentUser) -> User:
+    if user.role != Role.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Недостаточно прав")
+    return user

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from functools import lru_cache
 
 from sqlalchemy.exc import IntegrityError
@@ -46,3 +47,7 @@ class UserService:
     async def get(self, user_id: int) -> User | None:
         async with self._uow as uow:
             return await uow.users.get(user_id)
+
+    async def list_all(self) -> Sequence[User]:
+        async with self._uow as uow:
+            return await uow.users.list_all()
