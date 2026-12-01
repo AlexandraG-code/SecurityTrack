@@ -1,15 +1,16 @@
-from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Query, status
 
 from src.api.dependencies import CurrentUser, TaskServiceDep
-from src.api.schemas.task import TaskCreate, TaskResponse, TaskUpdate
+from src.api.schemas.task import TaskCreate, TaskPage, TaskResponse, TaskUpdate
 from src.models.task import Task
 
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 TaskId = Annotated[int, Path(ge=1, le=2_147_483_647)]
+PageLimit = Annotated[int, Query(ge=1, le=100)]
+PageOffset = Annotated[int, Query(ge=0)]
 
 
 @router.post("", response_model=TaskResponse)
@@ -17,9 +18,17 @@ async def create_task(data: TaskCreate, user: CurrentUser, tasks: TaskServiceDep
     return await tasks.create(user, **data.model_dump())
 
 
-@router.get("", response_model=list[TaskResponse])
-async def list_tasks(user: CurrentUser, tasks: TaskServiceDep) -> Sequence[Task]:
-    return await tasks.list(user)
+@router.get("", response_model=TaskPage)
+async def list_tasks(
+    user: CurrentUser, tasks: TaskServiceDep, limit: PageLimit = 20, offset: PageOffset = 0
+) -> TaskPage:
+    items, total = await tasks.list(user, limit=limit, offset=offset)
+    return TaskPage(
+        items=[TaskResponse.model_validate(task) for task in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{task_id}", response_model=TaskResponse)

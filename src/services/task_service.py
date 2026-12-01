@@ -50,9 +50,9 @@ class TaskService:
             await uow.commit()
         return task
 
-    async def list(self, actor: User) -> Sequence[Task]:
+    async def list(self, actor: User, *, limit: int, offset: int) -> tuple[Sequence[Task], int]:
         async with self._uow as uow:
-            return await uow.tasks.list(_owner_scope(actor))
+            return await uow.tasks.list_page(_owner_scope(actor), limit=limit, offset=offset)
 
     async def get(self, actor: User, task_id: int) -> Task:
         async with self._uow as uow:

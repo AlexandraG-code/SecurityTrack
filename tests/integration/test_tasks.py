@@ -31,7 +31,9 @@ async def test_owner_crud(async_client: AsyncClient, auth_token: str) -> None:
 
     url = f"/tasks/{task['id']}"
     assert (await async_client.get(url, headers=headers)).json() == task
-    assert (await async_client.get("/tasks", headers=headers)).json() == [task]
+    response = await async_client.get("/tasks", headers=headers)
+    assert response.status_code == 200
+    assert response.json() == {"items": [task], "total": 1, "limit": 20, "offset": 0}
 
     response = await async_client.put(url, headers=headers, json={"status": "in_progress"})
     assert response.status_code == 200
@@ -68,18 +70,47 @@ async def test_task_access_by_role(async_client: AsyncClient, auth_token: str) -
         missing = await async_client.request(method, "/tasks/999", headers=other_headers, **kwargs)
         assert foreign.status_code == missing.status_code == 404
         assert foreign.json() == missing.json()
-    assert (await async_client.get("/tasks", headers=other_headers)).json() == [own_task.json()]
+    response = await async_client.get("/tasks", headers=other_headers)
+    assert response.status_code == 200
+    assert response.json() == {"items": [own_task.json()], "total": 1, "limit": 20, "offset": 0}
 
     async with get_session_factory().begin() as session:
         await session.execute(update(User).where(User.id == other_id).values(role=Role.ADMIN))
     response = await async_client.get("/tasks", headers=other_headers)
     assert response.status_code == 200
-    assert {item["id"] for item in response.json()} == {task_id, own_task.json()["id"]}
+    page = response.json()
+    assert page["total"] == 2
+    assert {item["id"] for item in page["items"]} == {task_id, own_task.json()["id"]}
     assert (await async_client.get(url, headers=other_headers)).status_code == 200
     response = await async_client.put(url, headers=other_headers, json={"status": "done"})
     assert response.status_code == 200
     assert response.json()["status"] == "done"
     assert (await async_client.delete(url, headers=other_headers)).status_code == 204
+
+
+async def test_list_tasks_pagination(async_client: AsyncClient, auth_token: str) -> None:
+    headers = _headers(auth_token)
+    created_ids = []
+    for index in range(3):
+        response = await async_client.post(
+            "/tasks", headers=headers, json={"title": f"Задача {index}"}
+        )
+        assert response.status_code == 200
+        created_ids.append(response.json()["id"])
+    ordered_ids = created_ids[::-1]
+
+    for offset, expected_ids in ((0, ordered_ids[:2]), (2, ordered_ids[2:]), (3, [])):
+        response = await async_client.get("/tasks", headers=headers, params={"limit": 2, "offset": offset})
+        assert response.status_code == 200
+        page = response.json()
+        assert page["total"] == 3
+        assert page["limit"] == 2
+        assert page["offset"] == offset
+        assert [item["id"] for item in page["items"]] == expected_ids
+
+    for query in ("limit=0", "limit=101", "offset=-1"):
+        response = await async_client.get(f"/tasks?{query}", headers=headers)
+        assert response.status_code == 422
 
 
 @pytest.mark.parametrize(

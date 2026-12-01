@@ -61,3 +61,10 @@ class TaskResponse(BaseModel):
     user_id: int
     created_at: datetime
     updated_at: datetime
+
+
+class TaskPage(BaseModel):
+    items: list[TaskResponse]
+    total: int
+    limit: int
+    offset: int
