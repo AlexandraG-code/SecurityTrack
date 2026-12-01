@@ -50,9 +50,25 @@ class TaskService:
             await uow.commit()
         return task
 
-    async def list(self, actor: User, *, limit: int, offset: int) -> tuple[Sequence[Task], int]:
+    async def list(
+        self,
+        actor: User,
+        *,
+        limit: int,
+        offset: int,
+        status: TaskStatus | None = None,
+        priority: TaskPriority | None = None,
+        overdue: bool | None = None,
+    ) -> tuple[Sequence[Task], int]:
         async with self._uow as uow:
-            return await uow.tasks.list_page(_owner_scope(actor), limit=limit, offset=offset)
+            return await uow.tasks.list_page(
+                _owner_scope(actor),
+                limit=limit,
+                offset=offset,
+                status=status,
+                priority=priority,
+                overdue=overdue,
+            )
 
     async def get(self, actor: User, task_id: int) -> Task:
         async with self._uow as uow:

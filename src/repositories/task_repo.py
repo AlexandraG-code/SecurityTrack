@@ -3,7 +3,8 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models.task import Task
+from src.models.base import utcnow
+from src.models.task import Task, TaskPriority, TaskStatus
 
 
 class TaskRepository:
@@ -22,9 +23,25 @@ class TaskRepository:
         return await self._session.scalar(query)
 
     async def list_page(
-        self, owner_id: int | None, *, limit: int, offset: int
+        self,
+        owner_id: int | None,
+        *,
+        limit: int,
+        offset: int,
+        status: TaskStatus | None = None,
+        priority: TaskPriority | None = None,
+        overdue: bool | None = None,
     ) -> tuple[Sequence[Task], int]:
         filters = [Task.user_id == owner_id] if owner_id is not None else []
+        if status is not None:
+            filters.append(Task.status == status)
+        if priority is not None:
+            filters.append(Task.priority == priority)
+        if overdue is not None:
+            is_overdue = (Task.deadline < utcnow()) & (Task.status != TaskStatus.DONE)
+            filters.append(is_overdue if overdue else ~is_overdue)
+
+        # Подсчёт и страница используют одни условия и один момент времени.
         total_query = select(func.count()).select_from(Task).where(*filters)
         total = await self._session.scalar(total_query) or 0
         if offset >= total:

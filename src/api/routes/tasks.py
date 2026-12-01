@@ -4,7 +4,7 @@ from fastapi import APIRouter, Path, Query, status
 
 from src.api.dependencies import CurrentUser, TaskServiceDep
 from src.api.schemas.task import TaskCreate, TaskPage, TaskResponse, TaskUpdate
-from src.models.task import Task
+from src.models.task import Task, TaskPriority, TaskStatus
 
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -20,9 +20,17 @@ async def create_task(data: TaskCreate, user: CurrentUser, tasks: TaskServiceDep
 
 @router.get("", response_model=TaskPage)
 async def list_tasks(
-    user: CurrentUser, tasks: TaskServiceDep, limit: PageLimit = 20, offset: PageOffset = 0
+    user: CurrentUser,
+    tasks: TaskServiceDep,
+    limit: PageLimit = 20,
+    offset: PageOffset = 0,
+    status: Annotated[TaskStatus | None, Query()] = None,
+    priority: Annotated[TaskPriority | None, Query()] = None,
+    overdue: Annotated[bool | None, Query()] = None,
 ) -> TaskPage:
-    items, total = await tasks.list(user, limit=limit, offset=offset)
+    items, total = await tasks.list(
+        user, limit=limit, offset=offset, status=status, priority=priority, overdue=overdue
+    )
     return TaskPage(
         items=[TaskResponse.model_validate(task) for task in items],
         total=total,

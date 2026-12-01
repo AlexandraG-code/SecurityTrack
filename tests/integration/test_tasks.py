@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -109,6 +109,44 @@ async def test_list_tasks_pagination(async_client: AsyncClient, auth_token: str)
         assert [item["id"] for item in page["items"]] == expected_ids
 
     for query in ("limit=0", "limit=101", "offset=-1"):
+        response = await async_client.get(f"/tasks?{query}", headers=headers)
+        assert response.status_code == 422
+
+
+async def test_list_tasks_filters(async_client: AsyncClient, auth_token: str) -> None:
+    headers = _headers(auth_token)
+    now = datetime.now(UTC)
+    past = (now - timedelta(days=1)).isoformat()
+    future = (now + timedelta(days=1)).isoformat()
+    ids = []
+    for task_status, priority, deadline in (
+        ("pending", "high", past),
+        ("pending", "high", future),
+        ("pending", "low", future),
+        ("done", "high", past),
+    ):
+        response = await async_client.post(
+            "/tasks",
+            headers=headers,
+            json={"title": "Задача", "status": task_status, "priority": priority, "deadline": deadline},
+        )
+        assert response.status_code == 200
+        ids.append(response.json()["id"])
+
+    overdue_id, future_high_id, future_low_id, done_id = ids
+    for params, total, expected_ids in (
+        ({"status": "pending", "priority": "high", "limit": 1, "offset": 1}, 2, [overdue_id]),
+        ({"overdue": "true"}, 1, [overdue_id]),
+        ({"overdue": "false"}, 3, [done_id, future_low_id, future_high_id]),
+        ({"status": "done", "overdue": "true"}, 0, []),
+    ):
+        response = await async_client.get("/tasks", headers=headers, params=params)
+        assert response.status_code == 200
+        page = response.json()
+        assert page["total"] == total
+        assert [item["id"] for item in page["items"]] == expected_ids
+
+    for query in ("status=unknown", "priority=unknown", "overdue=unknown"):
         response = await async_client.get(f"/tasks?{query}", headers=headers)
         assert response.status_code == 422
 
