@@ -5,7 +5,7 @@ from typing import NotRequired, TypedDict, Unpack
 from src.models.base import utcnow
 from src.models.task import Task, TaskPriority, TaskStatus
 from src.models.user import Role, User
-from src.services.errors import TaskNotFound
+from src.services.errors import TaskNotFound, TaskOwnerForbidden, UserNotFound
 from src.utils.unit_of_work import UnitOfWork
 
 
@@ -40,12 +40,23 @@ class TaskService:
     def __init__(self, uow: UnitOfWork) -> None:
         self._uow = uow
 
-    async def create(self, actor: User, **fields: Unpack[TaskFields]) -> Task:
-        now = utcnow()
-        if fields.get("deadline") is None:
-            fields["deadline"] = now + timedelta(days=DEADLINE_DAYS[fields["priority"]])
-        task = Task(**fields, user_id=actor.id, created_at=now, updated_at=now)
+    async def create(
+        self, actor: User, *, user_id: int | None = None, **fields: Unpack[TaskFields]
+    ) -> Task:
+        owner_id = actor.id if user_id is None else user_id
+        assigning_other = owner_id != actor.id
+        if assigning_other and actor.role != Role.ADMIN:
+            raise TaskOwnerForbidden
+
         async with self._uow as uow:
+            if assigning_other:
+                # Столбец идентификатора в PostgreSQL имеет тип INTEGER.
+                if not -(2**31) <= owner_id < 2**31 or await uow.users.get(owner_id) is None:
+                    raise UserNotFound
+            now = utcnow()
+            if fields.get("deadline") is None:
+                fields["deadline"] = now + timedelta(days=DEADLINE_DAYS[fields["priority"]])
+            task = Task(**fields, user_id=owner_id, created_at=now, updated_at=now)
             uow.tasks.add(task)
             await uow.commit()
         return task

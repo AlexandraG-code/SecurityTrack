@@ -15,3 +15,11 @@ class InvalidCredentials(ServiceError):
 
 class TaskNotFound(ServiceError):
     pass
+
+
+class TaskOwnerForbidden(ServiceError):
+    pass
+
+
+class UserNotFound(ServiceError):
+    pass

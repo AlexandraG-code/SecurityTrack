@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import update
 
 from src.core.database import get_session_factory
@@ -86,6 +86,63 @@ async def test_task_access_by_role(async_client: AsyncClient, auth_token: str) -
     assert response.status_code == 200
     assert response.json()["status"] == "done"
     assert (await async_client.delete(url, headers=other_headers)).status_code == 204
+
+
+async def test_create_task_with_explicit_owner(async_client: AsyncClient, auth_token: str) -> None:
+    headers = _headers(auth_token)
+    profile = await async_client.get("/auth/profile", headers=headers)
+    assert profile.status_code == 200
+    actor_id = profile.json()["id"]
+    registered = await async_client.post(
+        "/auth/register",
+        json={"email": "owner@example.com", "password": "secure123", "name": "Владелец задачи"},
+    )
+    assert registered.status_code == 201
+    owner_id = registered.json()["id"]
+
+    async def create(user_id: int) -> Response:
+        return await async_client.post(
+            "/tasks", headers=headers, json={"title": "Исправить риск", "user_id": user_id}
+        )
+
+    own_task = await create(actor_id)
+    assert own_task.status_code == 200
+    assert own_task.json()["user_id"] == actor_id
+    for user_id in (owner_id, 999):
+        assert (await create(user_id)).status_code == 403
+
+    async with get_session_factory().begin() as session:
+        await session.execute(update(User).where(User.id == actor_id).values(role=Role.ADMIN))
+    for user_id in (999, 2**31):
+        assert (await create(user_id)).status_code == 404
+
+    assigned = await create(owner_id)
+    assert assigned.status_code == 200
+    task = assigned.json()
+    assert task["user_id"] == owner_id
+    owner_headers = _headers(create_access_token(owner_id))
+    response = await async_client.get(f"/tasks/{task['id']}", headers=owner_headers)
+    assert response.status_code == 200
+    assert response.json() == task
+    response = await async_client.get("/tasks", headers=owner_headers)
+    assert response.status_code == 200
+    assert response.json()["items"] == [task]
+
+
+@pytest.mark.parametrize(("priority", "days"), [("low", 90), ("medium", 30), ("high", 7)])
+async def test_create_task_sets_deadline_by_priority(
+    async_client: AsyncClient, auth_token: str, priority: str, days: int
+) -> None:
+    response = await async_client.post(
+        "/tasks",
+        headers=_headers(auth_token),
+        json={"title": "Исправить риск", "priority": priority},
+    )
+    assert response.status_code == 200
+    task = response.json()
+    created_at = datetime.fromisoformat(task["created_at"])
+    deadline = datetime.fromisoformat(task["deadline"])
+    assert deadline - created_at == timedelta(days=days)
 
 
 async def test_list_tasks_pagination(async_client: AsyncClient, auth_token: str) -> None:

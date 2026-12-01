@@ -30,6 +30,7 @@ class TaskCreate(BaseModel):
     status: TaskStatus = TaskStatus.PENDING
     priority: TaskPriority = TaskPriority.MEDIUM
     deadline: TaskDeadline | None = None
+    user_id: int | None = None
 
 
 class TaskUpdate(BaseModel):
