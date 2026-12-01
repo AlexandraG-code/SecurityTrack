@@ -1,0 +1,131 @@
+from datetime import datetime, timedelta
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import update
+
+from src.core.database import get_session_factory
+from src.core.security import create_access_token
+from src.main import app
+from src.models.user import Role, User
+
+
+def _headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def test_owner_crud(async_client: AsyncClient, auth_token: str) -> None:
+    headers = _headers(auth_token)
+    response = await async_client.post(
+        "/tasks", headers=headers, json={"title": "Обновить зависимость", "description": "Устранить риск"}
+    )
+    assert response.status_code == 200
+    task = response.json()
+    profile = await async_client.get("/auth/profile", headers=headers)
+    assert task["user_id"] == profile.json()["id"]
+    assert task["status"] == "pending"
+    assert task["priority"] == "medium"
+    assert datetime.fromisoformat(task["deadline"]) == (
+        datetime.fromisoformat(task["created_at"]) + timedelta(days=30)
+    )
+
+    url = f"/tasks/{task['id']}"
+    assert (await async_client.get(url, headers=headers)).json() == task
+    assert (await async_client.get("/tasks", headers=headers)).json() == [task]
+
+    response = await async_client.put(url, headers=headers, json={"status": "in_progress"})
+    assert response.status_code == 200
+    updated = response.json()
+    assert datetime.fromisoformat(updated["updated_at"]) > datetime.fromisoformat(task["updated_at"])
+    assert updated == {**task, "status": "in_progress", "updated_at": updated["updated_at"]}
+    assert (await async_client.get(url, headers=headers)).json() == updated
+
+    deleted = await async_client.delete(url, headers=headers)
+    assert deleted.status_code == 204
+    assert deleted.content == b""
+    assert (await async_client.get(url, headers=headers)).status_code == 404
+
+
+async def test_task_access_by_role(async_client: AsyncClient, auth_token: str) -> None:
+    owner_headers = _headers(auth_token)
+    created = await async_client.post("/tasks", headers=owner_headers, json={"title": "Задача владельца"})
+    assert created.status_code == 200
+    task_id = created.json()["id"]
+    url = f"/tasks/{task_id}"
+
+    other_user = await async_client.post(
+        "/auth/register",
+        json={"email": "other@example.com", "password": "secure123", "name": "Другой пользователь"},
+    )
+    assert other_user.status_code == 201
+    other_id = other_user.json()["id"]
+    other_headers = _headers(create_access_token(other_id))
+    own_task = await async_client.post("/tasks", headers=other_headers, json={"title": "Своя задача"})
+    assert own_task.status_code == 200
+
+    for method, kwargs in [("GET", {}), ("PUT", {"json": {"status": "done"}}), ("DELETE", {})]:
+        foreign = await async_client.request(method, url, headers=other_headers, **kwargs)
+        missing = await async_client.request(method, "/tasks/999", headers=other_headers, **kwargs)
+        assert foreign.status_code == missing.status_code == 404
+        assert foreign.json() == missing.json()
+    assert (await async_client.get("/tasks", headers=other_headers)).json() == [own_task.json()]
+
+    async with get_session_factory().begin() as session:
+        await session.execute(update(User).where(User.id == other_id).values(role=Role.ADMIN))
+    response = await async_client.get("/tasks", headers=other_headers)
+    assert response.status_code == 200
+    assert {item["id"] for item in response.json()} == {task_id, own_task.json()["id"]}
+    assert (await async_client.get(url, headers=other_headers)).status_code == 200
+    response = await async_client.put(url, headers=other_headers, json={"status": "done"})
+    assert response.status_code == 200
+    assert response.json()["status"] == "done"
+    assert (await async_client.delete(url, headers=other_headers)).status_code == 204
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"title": " "},
+        {"status": "unknown"},
+        {"priority": "unknown"},
+        {"description": "\x00"},
+        {"deadline": "0001-01-01T00:00:00+01:00"},
+    ],
+)
+async def test_reject_invalid_task(
+    async_client: AsyncClient, auth_token: str, fields: dict[str, str]
+) -> None:
+    response = await async_client.post(
+        "/tasks", headers=_headers(auth_token), json={"title": "Исправить риск", **fields}
+    )
+    assert response.status_code == 422
+
+
+async def test_reject_invalid_update(async_client: AsyncClient, auth_token: str) -> None:
+    headers = _headers(auth_token)
+    created = await async_client.post(
+        "/tasks", headers=headers, json={"title": "Задача", "deadline": "2026-12-10T18:00:00+03:00"}
+    )
+    assert created.status_code == 200
+    task = created.json()
+    assert task["deadline"] == "2026-12-10T15:00:00"
+    url = f"/tasks/{task['id']}"
+    for data in ({"deadline": None}, {"deadline": "9999-12-31T23:59:59-01:00"}, {"user_id": 2}):
+        assert (await async_client.put(url, headers=headers, json=data)).status_code == 422
+    assert (await async_client.get(url, headers=headers)).json() == task
+
+
+@pytest.mark.parametrize(
+    "method,path,payload",
+    [
+        ("POST", "/tasks", {"title": "Задача"}),
+        ("GET", "/tasks", None),
+        ("GET", "/tasks/1", None),
+        ("PUT", "/tasks/1", {"status": "done"}),
+        ("DELETE", "/tasks/1", None),
+    ],
+)
+async def test_tasks_require_auth(method: str, path: str, payload: dict[str, str] | None) -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.request(method, path, json=payload)
+        assert response.status_code == 401

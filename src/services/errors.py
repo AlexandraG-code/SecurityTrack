@@ -11,3 +11,7 @@ class EmailAlreadyRegistered(ServiceError):
 
 class InvalidCredentials(ServiceError):
     pass
+
+
+class TaskNotFound(ServiceError):
+    pass

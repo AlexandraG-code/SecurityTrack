@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.api.errors import register_error_handlers
-from src.api.routes import auth
+from src.api.routes import auth, tasks
 from src.core.config import get_settings
 from src.core.database import get_engine
 
@@ -24,6 +24,7 @@ app = FastAPI(
 )
 register_error_handlers(app)
 app.include_router(auth.router)
+app.include_router(tasks.router)
 
 
 @app.get("/health", tags=["service"])

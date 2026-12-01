@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from src.core.database import get_session_factory
 from src.core.security import decode_access_token
 from src.models import User
+from src.services.task_service import TaskService
 from src.services.user_service import UserService
 from src.utils.unit_of_work import UnitOfWork
 
@@ -21,6 +22,13 @@ def get_user_service(uow: Annotated[UnitOfWork, Depends(get_uow)]) -> UserServic
 
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+
+
+def get_task_service(uow: Annotated[UnitOfWork, Depends(get_uow)]) -> TaskService:
+    return TaskService(uow)
+
+
+TaskServiceDep = Annotated[TaskService, Depends(get_task_service)]
 
 
 async def get_current_user(
