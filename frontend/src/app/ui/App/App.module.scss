@@ -1,0 +1,23 @@
+:global(:root) {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #19233c;
+  background: #f6f7fb;
+}
+
+:global(body) {
+  min-width: 320px;
+  margin: 0;
+}
+
+.workspace {
+  width: min(100% - 48px, 1200px);
+  margin-inline: auto;
+  padding-block: 42px;
+}
+
+@media (max-width: 680px) {
+  .workspace {
+    width: calc(100% - 32px);
+    padding-block: 28px;
+  }
+}

@@ -1,0 +1,96 @@
+.tasksHeading h1 {
+  margin: 0;
+  font-size: clamp(29px, 4vw, 39px);
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+}
+.tasksHeading,
+.tasksFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.tasksHeading {
+  margin-bottom: 24px;
+}
+
+.tasksPanel {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e3e7f0;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px #2c375b08;
+}
+
+.tasksFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px;
+}
+
+.tasksFilter {
+  min-width: 160px;
+}
+
+.tasksTable :global(.ant-table-thead) > tr > th {
+  background: #f5f6fb;
+  color: #536079;
+  font-weight: 600;
+}
+
+.tasksTable :global(.ant-empty) {
+  margin-block: 48px;
+}
+
+.tasksError {
+  margin: 0 20px 20px;
+}
+
+.tasksFooter {
+  min-height: 68px;
+  padding: 14px 20px;
+  color: #58637a;
+}
+
+.taskTitle,
+.taskDescription {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.taskDescription {
+  margin-top: 4px;
+  color: #58637a;
+}
+
+.taskDeadline span {
+  display: block;
+  font-size: 12px;
+}
+
+.taskDeadlineOverdue {
+  color: #ad2c2c;
+}
+
+.taskActions {
+  display: flex;
+  gap: 4px;
+}
+
+@media (max-width: 680px) {
+  .tasksFilters {
+    padding: 14px;
+  }
+
+  .tasksFilter {
+    flex: 1 1 145px;
+    min-width: 0;
+  }
+}

@@ -1,0 +1,34 @@
+.authFormContent {
+  width: 100%;
+  max-width: 380px;
+  margin-inline: auto;
+}
+
+.authFormContent h1 {
+  margin: 0 0 30px;
+  font-size: clamp(29px, 4vw, 39px);
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+}
+
+.authFeedback {
+  margin-bottom: 20px;
+}
+
+.authSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  color: #58637a;
+}
+
+.authSwitch :global(.ant-btn) {
+  padding-inline: 0;
+}
+
+.authFormContent :global(.ant-input-prefix) {
+  margin-inline-end: 10px;
+  color: #616d85;
+}
