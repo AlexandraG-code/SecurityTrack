@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getAdmin } from './generated/admin';
 import { getAuth } from './generated/auth';
 import { getTasks } from './generated/tasks';
 
@@ -9,6 +10,7 @@ export const api = axios.create({
 });
 
 export const authApi = getAuth(api);
+export const adminApi = getAdmin(api);
 export const tasksApi = getTasks(api);
 
 /**

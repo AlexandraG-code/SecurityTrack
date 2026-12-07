@@ -35,6 +35,10 @@
   font-weight: 600;
 }
 
+.role:global(.ant-tag) {
+  margin-inline-end: 0;
+}
+
 @media (max-width: 680px) {
   .topbarInner {
     width: calc(100% - 32px);
@@ -43,5 +47,17 @@
   .accountName,
   .accountAvatar:global(.ant-avatar) {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbarInner {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-block: 12px;
+  }
+
+  .account {
+    flex-wrap: wrap;
   }
 }

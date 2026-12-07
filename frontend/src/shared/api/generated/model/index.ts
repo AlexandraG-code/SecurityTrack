@@ -19,4 +19,5 @@ export * from './taskStatus';
 export * from './taskUpdate';
 export * from './tokenResponse';
 export * from './userResponse';
+export * from './userRoleUpdate';
 export * from './validationError';

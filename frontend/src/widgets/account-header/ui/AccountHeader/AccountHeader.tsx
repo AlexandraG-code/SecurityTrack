@@ -1,18 +1,18 @@
-import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
-import { Avatar, Button } from 'antd';
+import { useState } from 'react';
+import { LogoutOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
+import { Avatar, Button, Tag } from 'antd';
 
 import { useAuthStore } from '@/entities/session';
+import { UserManagementDrawer } from '@/features/manage-users';
+import { Role } from '@/shared/api';
 import { Brand } from '@/shared/ui/Brand';
-import styles from './AccountHeader.module.scss'
+import styles from './AccountHeader.module.scss';
 
-/**
- * Показывает имя пользователя и кнопку выхода. Берёт профиль и действие выхода из хранилища сессии.
- *
- * @returns Шапка рабочего пространства или `null`, если профиль ещё не загружен или сессия завершена.
- */
 export function AccountHeader() {
   const { user, logout } = useAuthStore();
+  const [managingUsers, setManagingUsers] = useState(false);
   if (!user) return null;
+  const isAdmin = user.role === Role.ADMIN;
 
   return (
     <header className={styles.topbar}>
@@ -21,9 +21,16 @@ export function AccountHeader() {
         <div className={styles.account}>
           <Avatar size={34} icon={<UserOutlined />} className={styles.accountAvatar} />
           <span className={styles.accountName} title={user.email}>{user.name}</span>
+          <Tag className={styles.role} color={isAdmin ? 'purple' : undefined}>{user.role}</Tag>
+          {isAdmin && (
+            <Button icon={<TeamOutlined />} onClick={() => setManagingUsers(true)}>Пользователи</Button>
+          )}
           <Button icon={<LogoutOutlined />} onClick={logout}>Выйти</Button>
         </div>
       </div>
+      {isAdmin && managingUsers && (
+        <UserManagementDrawer currentUserId={user.id} onClose={() => setManagingUsers(false)} />
+      )}
     </header>
   );
 }

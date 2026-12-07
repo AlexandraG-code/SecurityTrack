@@ -5,16 +5,14 @@ name: securitytrack
 services:
   frontend:
     build:
-      context: ..
-      dockerfile: deploy/frontend.Dockerfile
+      context: ./frontend
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
     restart: unless-stopped
 
   app:
     build:
-      context: ../backend
-      dockerfile: ../deploy/backend.Dockerfile
+      context: ./backend
     ports:
       - "127.0.0.1:8000:8000"
     environment:
@@ -22,6 +20,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-local-only-demo-secret-replace-me-please}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-30}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy
@@ -35,8 +35,7 @@ services:
 
   worker:
     build:
-      context: ../backend
-      dockerfile: ../deploy/backend.Dockerfile
+      context: ./backend
     command: ["celery", "-A", "src.core.notifications:celery_app", "worker", "--loglevel=INFO", "--pool=solo"]
     environment:
       REDIS_URL: redis://redis:6379/0

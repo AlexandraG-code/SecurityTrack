@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import User
@@ -25,3 +26,13 @@ class UserRepository:
 
     def add(self, user: User) -> None:
         self._session.add(user)
+
+    async def add_if_missing(self, user: User) -> None:
+        """Добавляет пользователя, если email ещё свободен, в том числе при параллельном запуске."""
+        statement = insert(User).values(
+            email=user.email,
+            hashed_password=user.hashed_password,
+            name=user.name,
+            role=user.role,
+        ).on_conflict_do_nothing(index_elements=[User.email])
+        await self._session.execute(statement)

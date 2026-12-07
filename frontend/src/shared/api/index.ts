@@ -1,4 +1,5 @@
-export { api, apiError, authApi, tasksApi } from './client';
+export { adminApi, api, apiError, authApi, tasksApi } from './client';
+export { Role } from './generated/model';
 export type {
   ListTasksTasksGetParams,
   LoginRequest,

@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import EmailStr, Field, SecretStr
+from pydantic import EmailStr, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +23,13 @@ class Settings(RedisSettings):
     database_url: str
     jwt_secret: SecretStr = Field(min_length=32)
     jwt_expire_minutes: int = Field(default=30, gt=0)
+    bootstrap_admin_email: EmailStr | None = None
+    bootstrap_admin_password: SecretStr = SecretStr("")
+
+    @field_validator("bootstrap_admin_email", mode="before")
+    @classmethod
+    def empty_bootstrap_email(cls, value: str | None) -> str | None:
+        return value or None
 
 
 class NotificationSettings(RedisSettings):
